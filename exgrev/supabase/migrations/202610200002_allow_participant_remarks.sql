@@ -69,7 +69,8 @@ begin
     union
     select user_row.account_identifier
     from public.users as user_row
-    where lower(trim(user_row."Ex Factor")) = 'examination cell'
+    where lower(regexp_replace(trim(coalesce(user_row."Ex Factor", '')), '[_-]+', ' ', 'g'))
+      in ('examination cell', 'exam cell', 'admin', 'exam cell admin')
   ) as participant
   where participant.user_id is not null
     and participant.user_id <> current_user_id;
@@ -85,10 +86,5 @@ begin
   return updated_grievance;
 end;
 $$;
-
-revoke all on function public.examination_cell_grievance_action(uuid, text, text)
-  from public, anon;
-grant execute on function public.examination_cell_grievance_action(uuid, text, text)
-  to authenticated;
 
 commit;

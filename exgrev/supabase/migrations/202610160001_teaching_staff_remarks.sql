@@ -13,6 +13,7 @@ declare
   target_grievance public.grievances%rowtype;
   updated_grievance public.grievances%rowtype;
   current_user_id text;
+  caller_account_id text;
 begin
   if public.exgrev_role() <> 'teaching staff' then
     raise exception 'Only teaching staff can add faculty remarks';
@@ -22,7 +23,9 @@ begin
     raise exception 'Enter a remark before continuing';
   end if;
 
+  -- Resolve both caller_user_id ("User ID") and caller_account_id (account_identifier)
   current_user_id := public.exgrev_user_id();
+  caller_account_id := auth.uid()::text;
 
   select *
   into target_grievance
@@ -31,7 +34,8 @@ begin
   for update;
 
   if not found
-    or target_grievance.assigned_faculty_user_id <> current_user_id then
+    or target_grievance.assigned_faculty_user_id <> current_user_id
+    and target_grievance.assigned_faculty_user_id <> caller_account_id then
     raise exception 'Assigned grievance not found';
   end if;
   if target_grievance.status = 'Resolved' then
@@ -61,8 +65,7 @@ begin
   );
 
   return updated_grievance;
-end;
-$$;
+end $$;
 
 revoke all on function public.teaching_staff_add_grievance_remark(uuid, text) from public;
 grant execute on function public.teaching_staff_add_grievance_remark(uuid, text)

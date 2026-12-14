@@ -6,6 +6,7 @@ declare
   grievance_row record;
   candidate text;
   random_bytes bytea;
+  random_bytes_count integer;
 begin
   if (
     select count(*)
@@ -26,8 +27,8 @@ begin
       candidate :=
         substring('ABCDEFGHIJKLMNOPQRSTUVWXYZ' from get_byte(random_bytes, 0) % 26 + 1 for 1) ||
         substring('ABCDEFGHIJKLMNOPQRSTUVWXYZ' from get_byte(random_bytes, 1) % 26 + 1 for 1) ||
-        substring('0123456789' from get_byte(public.gen_random_bytes(1), 0) % 10 + 1 for 1) ||
-        substring('0123456789' from get_byte(public.gen_random_bytes(1), 0) % 10 + 1 for 1);
+        substring('0123456789' from get_byte(random_bytes, 1) % 10 + 1 for 1) ||
+        substring('0123456789' from get_byte(random_bytes, 1) % 10 + 1 for 1);
       exit when grievance_row.status = 'Resolved'
         or not exists (
           select 1

@@ -6,5 +6,5 @@ for select
 to authenticated
 using (
   public.exgrev_role() = 'examination cell'
-  and lower(trim("Ex Factor")) in ('teaching staff', 'examination cell')
+  and lower(trim("Ex Factor")) in ('Teaching staff', 'Examination Cell', 'Teaching', 'Faculty')
 );

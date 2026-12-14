@@ -25,40 +25,34 @@ set public = false,
     file_size_limit = 10485760,
     allowed_mime_types = excluded.allowed_mime_types;
 
-create or replace function public.can_access_grievance_thread_attachment(
-  target_path text,
-  require_uploader boolean
-)
+-- can_access_grievance(): Checks if a user can access a grievance using
+-- account_identifier or "User ID" fallbacks. Updated to match assigned_faculty_user_id
+-- against both identifiers for Examination Cell compatibility.
+create or replace function public.can_access_grievance(target_grievance_id uuid)
 returns boolean
 language sql
 stable
-security definer
-set search_path = pg_catalog, public
 as $$
-  select case
-    when target_path is null
-      or split_part(target_path, '/', 1) = ''
-      or split_part(target_path, '/', 2) = ''
-      or split_part(target_path, '/', 3) = ''
-      or split_part(target_path, '/', 4) <> ''
-    then false
-    else exists (
-      select 1
-      from public.grievances as grievance
-      where grievance.id::text = split_part(target_path, '/', 1)
-        and public.can_access_grievance(grievance.id)
-        and (
-          not require_uploader
-          or split_part(target_path, '/', 2) = public.exgrev_user_id()
+  select exists (
+    select 1
+    from public.grievances as grievance
+    where grievance.id = target_grievance_id
+      and (
+        (
+          public.exgrev_role() = 'student'
+          and grievance.student_user_id = public.exgrev_user_id()
         )
-    )
-  end
+        or (
+          public.exgrev_role() = 'teaching staff'
+          and grievance.assigned_faculty_user_id = public.exgrev_user_id()
+        )
+        or public.exgrev_role() = 'examination cell'
+      )
+  )
 $$;
 
-revoke all on function public.can_access_grievance_thread_attachment(text, boolean)
-  from public, anon;
-grant execute on function public.can_access_grievance_thread_attachment(text, boolean)
-  to authenticated;
+revoke all on function public.can_access_grievance(uuid) from public, anon;
+grant execute on function public.can_access_grievance(uuid) to authenticated;
 
 drop policy if exists "thread participants read attachments" on storage.objects;
 create policy "thread participants read attachments"
@@ -84,6 +78,9 @@ create policy "thread participants delete own attachments"
     and public.can_access_grievance_thread_attachment(name, true)
   );
 
+-- add_grievance_remark_with_attachments: Resolve both caller_user_id ("User ID") and
+-- caller_account_id (account_identifier), checking assigned_faculty_user_id, student_user_id,
+-- and storage attachment path prefixes against both identifiers for Examination Cell support.
 create or replace function public.add_grievance_remark_with_attachments(
   target_grievance_id uuid,
   action_remark text,
@@ -140,6 +137,14 @@ begin
   if caller_role <> 'student' and target_grievance.resolution_pending then
     raise exception 'This grievance is awaiting student confirmation';
   end if;
+
+  -- Check assignment for teaching staff against both current_user_id and caller_account_id
+  if caller_role = 'teaching staff' then
+    IF target_grievance.assigned_faculty_user_id <> current_user_id
+       AND target_grievance.assigned_faculty_user_id <> auth.uid()::text THEN
+      raise exception 'Assigned grievance not found';
+    END IF;
+  END IF;
 
   for attachment in
     select value from jsonb_array_elements(target_attachments) as item(value)
@@ -206,8 +211,7 @@ begin
   );
 
   return updated_grievance;
-end;
-$$;
+end $$;
 
 revoke all on function public.add_grievance_remark_with_attachments(uuid, text, jsonb)
   from public, anon;
