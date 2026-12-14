@@ -90,7 +90,7 @@ The application expects an existing `public.users` table. Its current database a
 For the complete setup, prerequisites, and troubleshooting details, read [`exgrev/SUPABASE_SETUP.md`](./exgrev/SUPABASE_SETUP.md). In brief:
 
 1. Enable Email/password sign-in in Supabase Auth.
-2. In the Supabase SQL Editor, apply the SQL migrations in `exgrev/supabase/migrations/` in filename order, after confirming that the existing `users` table meets the schema requirements. The migrations create the grievance tables, access policies, Storage buckets, database actions, and related behavior. The final migration, `202611200001_predeploy_fixes.sql`, adds category/sub-category and admission-year fields, grouping and notifications, notices/guidelines, and their RLS and Storage policies. Review its assumptions against the target project's live schema before applying it.
+2. In the Supabase SQL Editor, apply the SQL migrations in `exgrev/supabase/migrations/` in filename order, after confirming that the existing `users` table meets the schema requirements. The migrations create the grievance tables, access policies, Storage buckets, database actions, and related behavior. The `202611200001_predeploy_fixes.sql` migration adds category/sub-category and admission-year fields, grouping and notifications, notices/guidelines, and their RLS and Storage policies. Review its assumptions against the target project's live schema before applying it.
 3. Configure the `SUPABASE_SERVICE_ROLE_KEY` as a **Supabase Edge Function secret only**.
 4. Deploy `login-by-user-id` from `exgrev/` using the Supabase CLI:
 
@@ -100,6 +100,8 @@ For the complete setup, prerequisites, and troubleshooting details, read [`exgre
    ```
 
    Replace the placeholder with the Supabase project reference. Do not put access tokens or service-role keys in source control.
+
+The latest profile-access migration, `exgrev/supabase/migrations/202612140001_users_phone_only_profile.sql`, limits authenticated users to updating their own phone number. Apply it after the earlier migrations and verify it in a non-production Supabase project before production deployment.
 
 For a first-time account, login accepts the Student's User ID or a staff member's email. The temporary password is the phone number stored for that account; the user is required to change it after signing in.
 
