@@ -76,12 +76,28 @@ reviewed, tested in staging, and paired with its rollback/recovery procedure.
 
 - [ ] Verify effective table and column grants, all `users` policies, and
   whether the profile migration above is applied.
-- [ ] If needed, add a migration that retains only intended profile-column
-  updates and protects role/identity fields through a trusted administrative
-  path.
-- [ ] Test: user can update allowed profile fields; cannot change their own
-  role/identity or another user's profile; staff role changes still work only
-  through the approved admin flow.
+- The current profile UI and `updateOwnUserProfile` service allow users to
+  update only `Phone Number`. The original profile migration also granted
+  `Full Name`, `Department`, and `Branch`; the additive migration
+  `202612140001_users_phone_only_profile.sql` revokes those and any other
+  column-level update grants for `PUBLIC`, `anon`, and `authenticated`, then
+  grants only `Phone Number` to `authenticated`.
+- That migration also reinstates the own-row update policy and adds a
+  restrictive guard so another permissive update policy cannot let an
+  authenticated user update someone else's row. Staff-role changes should
+  remain in the trusted admin/server path, not through the browser client.
+- [ ] Before applying, confirm any trusted admin workflow that updates
+  `public.users` runs through service-role/backend or SQL access, not as the
+  ordinary `authenticated` role.
+- [ ] In staging, verify grants with `has_table_privilege` /
+  `has_column_privilege`: table-level UPDATE is false; Phone Number UPDATE is
+  true; `Ex Factor`, `account_identifier`, and other profile columns are
+  false for `authenticated`.
+- [ ] Test through the app or authenticated API with two staging accounts:
+  own phone update succeeds; an attempted role/identity update is rejected;
+  updating the other account affects zero rows; the trusted admin role-change
+  path still works. Do not use the SQL Editor for these behavior tests because
+  its privileged role can bypass RLS.
 
 ### Late-entry request ownership
 
