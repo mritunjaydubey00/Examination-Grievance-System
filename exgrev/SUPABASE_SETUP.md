@@ -167,4 +167,10 @@ where table_schema = 'public'
 
 If the columns are missing, apply the migration; a schema-cache reload alone does not create them. If all columns exist but the API still reports them missing, run `notify pgrst, 'reload schema';` in the SQL Editor and retry after the API refreshes.
 
+## Answer-key management
+
+Apply [supabase/migrations/202612150001_answer_key_management.sql](supabase/migrations/202612150001_answer_key_management.sql) after the earlier user, identity, and department migrations. It creates `public.answer_keys`, enables RLS, restricts student reads to published keys matching the authenticated student's role number and admission year, and limits teaching staff to their department and their own uploads. Examination Cell staff can manage keys across departments. The application uses the `publish_answer_key`, `update_answer_key`, and `set_answer_key_published` RPCs; they run as the caller and remain subject to RLS. It does not expose a delete action, and the migration revokes API execution on any existing `publish_answer_key` overloads and `delete_answer_key` functions before granting only the new publish RPC.
+
+The branch and department catalog follows `Dev/departments.js` and the application's enrollment mapping: roll-number code `CB` is Computer Science & Engineering in the Department of Computer Science & Engineering. The migration checks this mapping and Google Drive URL hosts. If a prior answer-key table has records with a missing department, an inconsistent branch/department pair, or an invalid link, the migration stops and asks for those records to be reviewed before it changes the policies. Export the existing table and policies first, run the migration on staging, then test student reads, teaching-staff department/ownership limits, and Examination Cell management before production.
+
 First login: use the User ID for Students or email for other roles, and the exact phone number stored in the row as the password. Later logins use the new password. If login reports that the function is not deployed, complete step 3; if it reports that Email Auth is disabled, enable Email in step 1.

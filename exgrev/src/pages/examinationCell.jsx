@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import AdminHeader from "../components/ExaminationCell/AdminHeader.jsx";
 import UserProfileSection from "../components/UserProfileSection.jsx";
 import AdminWorkspace from "../components/ExaminationCell/AdminWorkspace.jsx";
+import AnswerKeyManager from "../components/AnswerKeys/AnswerKeyManager.jsx";
 import CaseActionDialog from "../components/ExaminationCell/CaseActionDialog.jsx";
 import {
   GrievanceGroupCreateDialog,
@@ -61,6 +62,7 @@ function readUrlPage() {
 function readUrlView() {
   const view = new URLSearchParams(window.location.search).get("view");
   return [
+    "Answer Keys",
     "Profile",
     "Guidelines",
     "Notice Board",
@@ -650,6 +652,7 @@ function ExaminationCell({
               onResumeGroup={openGroupForward}
             />
           )}
+          {activePage === "Answer Keys" && <AnswerKeyManager session={session} />}
           {activePage === "Profile" && (
             <UserProfileSection
               session={session}
