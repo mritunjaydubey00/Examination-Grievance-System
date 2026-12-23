@@ -56,7 +56,6 @@ function applyGrievanceFilters(query, filters = {}, metric = "") {
     )?.[0];
     if (branchName) query = query.eq("users.Branch", branchName);
   }
-  if (filters.category) query = query.eq("category", filters.category);
   if (filters.status && filters.status !== "ALL") {
     query = query.eq("status", filters.status);
   }
@@ -112,12 +111,66 @@ function applyGrievanceFilters(query, filters = {}, metric = "") {
   return query;
 }
 
+function getNormalizedCategory(grievance) {
+  return (grievance.category ?? grievance.problem_category ?? "")
+    .trim()
+    .toLowerCase();
+}
+
+async function listGrievancesMatchingCategory(filters, metric = "") {
+  const selectedCategory = String(filters.category || "").trim().toLowerCase();
+  const normalFilters = { ...filters, category: "" };
+  const pageSize = 1000;
+  const matches = [];
+
+  for (let start = 0; ; start += pageSize) {
+    let query = supabase
+      .from("grievances")
+      .select(
+        "id, category, problem_category, status, resolution_pending, assigned_faculty_user_id, created_at, users!grievances_student_user_id_fkey!inner(Department)",
+      )
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true });
+    query = applyGrievanceFilters(query, normalFilters, metric);
+    const { data, error } = await query.range(start, start + pageSize - 1);
+    if (error) throw error;
+
+    const rows = data || [];
+    matches.push(...rows.filter(
+      (grievance) => getNormalizedCategory(grievance) === selectedCategory,
+    ));
+    if (rows.length < pageSize) break;
+  }
+
+  return matches;
+}
+
 export async function listGrievances({
   filters = {},
   metric = "",
   page = 1,
   pageSize = 25,
 } = {}) {
+  if (filters.category && filters.category !== GROUPED_FILTER_VALUE) {
+    const matches = await listGrievancesMatchingCategory(filters, metric);
+    const start = (page - 1) * pageSize;
+    const pageIds = matches
+      .slice(start, start + pageSize)
+      .map(({ id }) => id);
+    if (!pageIds.length) return { rows: [], count: matches.length };
+
+    const { data, error } = await supabase
+      .from("grievances")
+      .select(
+        '*, users!grievances_student_user_id_fkey!inner("Full Name", "User ID", Branch, Department), grievance_events(*)',
+      )
+      .in("id", pageIds)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true });
+    if (error) throw error;
+    return { rows: data || [], count: matches.length };
+  }
+
   let groupedIds = null;
   if (filters.category === GROUPED_FILTER_VALUE) {
     const { data, error } = await supabase
@@ -152,6 +205,25 @@ export async function listGrievances({
 
 export async function countGrievancesByFilters(filters = {}) {
   const metrics = ["total", "pending", "resolved", "awaiting-response", "forwarded"];
+  if (filters.category && filters.category !== GROUPED_FILTER_VALUE) {
+    const matches = await listGrievancesMatchingCategory(filters);
+    return {
+      total: matches.length,
+      pending: matches.filter(({ status }) => status === "New").length,
+      resolved: matches.filter(
+        ({ status, resolution_pending }) =>
+          status === "Resolved" && resolution_pending === false,
+      ).length,
+      "awaiting-response": matches.filter(
+        ({ resolution_pending }) => resolution_pending === true,
+      ).length,
+      forwarded: matches.filter(
+        ({ status, assigned_faculty_user_id }) =>
+          status === "In Progress" && assigned_faculty_user_id != null,
+      ).length,
+    };
+  }
+
   let groupedIds = null;
   if (filters.category === GROUPED_FILTER_VALUE) {
     const { data, error } = await supabase

@@ -265,6 +265,7 @@ function TeachingStaffPage({
               page={activePage}
               canEditContent={false}
               userId={session.userId}
+              audience="faculty"
             />
           )}
         </div>

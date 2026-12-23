@@ -24,6 +24,32 @@ const grievanceLinks = {
   ],
 };
 
+const NOTICE_CATEGORIES = [
+  "Time Table of Major Exams",
+  "Time Table of Central Quiz",
+  "Marks Display",
+  "Result Declared",
+  "Any Other",
+];
+const GUIDELINE_CATEGORIES = [
+  "Conduction of Exam",
+  "Do's and Don'ts while Exam",
+  "MOOC Course Visible",
+];
+const CONTENT_AUDIENCES = [
+  { value: "students", label: "Only students" },
+  { value: "faculty", label: "Only faculties" },
+  { value: "both", label: "Both students and faculty" },
+];
+const STUDY_YEARS = [1, 2, 3, 4];
+
+function getMonthInputValue(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
 function PortalSidePanel({
   role,
   activePage,
@@ -195,12 +221,18 @@ function PortalDashboard({
       : role === "faculty"
         ? "Grievances received from the Examination Cell"
         : "Overall grievance overview";
+  const contentAudience =
+    role === "student"
+      ? "students"
+      : role === "faculty"
+        ? "faculty"
+        : undefined;
 
   const loadDashboardContent = useCallback(async () => {
     try {
       const [notices, guidelines] = await Promise.all([
-        listPortalContent("notices", { limit: 3 }),
-        listPortalContent("guidelines", { limit: 3 }),
+        listPortalContent("notices", { limit: 3, audience: contentAudience }),
+        listPortalContent("guidelines", { limit: 3, audience: contentAudience }),
       ]);
       setDashboardNotices(notices);
       setDashboardGuidelines(guidelines);
@@ -208,7 +240,7 @@ function PortalDashboard({
     } catch (error) {
       setContentError(error.message || "Could not load notices and guidelines.");
     }
-  }, []);
+  }, [contentAudience]);
 
   const loadNotifications = useCallback(async () => {
     if (!userId) return;
@@ -402,7 +434,13 @@ function getLocalDateTimeValue(value) {
     .slice(0, 16);
 }
 
-function PortalPlaceholderPage({ page, canEditContent, userId }) {
+function PortalPlaceholderPage({
+  page,
+  canEditContent,
+  userId,
+  audience,
+  showGuidelineFilters = false,
+}) {
   const isGuidelines = page === "Guidelines";
   const isNoticeBoard = page === "Notice Board";
   const kind = isGuidelines ? "guidelines" : "notices";
@@ -412,15 +450,29 @@ function PortalPlaceholderPage({ page, canEditContent, userId }) {
   const [error, setError] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [contentAudience, setContentAudience] = useState("both");
   const [noticeYears, setNoticeYears] = useState([]);
   const [noticeDepartments, setNoticeDepartments] = useState([]);
-  const [noticeBranches, setNoticeBranches] = useState([]);
+  const [allNoticeYears, setAllNoticeYears] = useState(true);
+  const [allNoticeDepartments, setAllNoticeDepartments] = useState(true);
+  const [noticeFilters, setNoticeFilters] = useState({
+    category: "",
+    month: "",
+    referenceNumber: "",
+  });
+  const [guidelineFilters, setGuidelineFilters] = useState({
+    category: "",
+    month: "",
+  });
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
       setItems(
-        await listPortalContent(kind, { includeInactive: canEditContent }),
+        await listPortalContent(kind, {
+          includeInactive: canEditContent,
+          audience: canEditContent ? undefined : audience,
+        }),
       );
       setError("");
     } catch (loadError) {
@@ -428,7 +480,7 @@ function PortalPlaceholderPage({ page, canEditContent, userId }) {
     } finally {
       setLoading(false);
     }
-  }, [canEditContent, kind]);
+  }, [audience, canEditContent, kind]);
 
   useEffect(() => {
     if (isGuidelines || isNoticeBoard) refresh();
@@ -437,18 +489,83 @@ function PortalPlaceholderPage({ page, canEditContent, userId }) {
   if (!isGuidelines && !isNoticeBoard) return null;
 
   const localDateTimeValue = getLocalDateTimeValue(editingItem?.expires_at);
+  const departmentOptions = getDepartmentBranchOptions();
+  const allDepartmentCodes = departmentOptions.map(
+    ({ departmentCode }) => departmentCode,
+  );
+  const allDepartmentsSelected = allNoticeDepartments ||
+    (noticeDepartments.length === allDepartmentCodes.length &&
+      allDepartmentCodes.every((code) => noticeDepartments.includes(code)));
+  const allYearsSelected = allNoticeYears ||
+    (noticeYears.length === STUDY_YEARS.length &&
+      STUDY_YEARS.every((year) => noticeYears.includes(year)));
+  const visibleItems = isNoticeBoard && canEditContent
+    ? items.filter((item) => {
+      const referenceNumber = noticeFilters.referenceNumber.trim().toLowerCase();
+      return (
+        (!noticeFilters.category || item.category === noticeFilters.category) &&
+        (!noticeFilters.month ||
+          getMonthInputValue(item.created_at) === noticeFilters.month) &&
+        (!referenceNumber ||
+          String(item.reference_number || "").toLowerCase().includes(referenceNumber))
+      );
+    })
+    : isGuidelines && showGuidelineFilters
+      ? items.filter((item) =>
+        (!guidelineFilters.category ||
+          item.category === guidelineFilters.category) &&
+        (!guidelineFilters.month ||
+          getMonthInputValue(item.created_at) === guidelineFilters.month),
+      )
+      : items;
 
   function startEditing(item = null) {
+    const targetYears = (item?.target_years || [])
+      .map(Number)
+      .filter((year) => STUDY_YEARS.includes(year));
     setEditingItem(item);
-    setNoticeYears(item?.target_years || []);
+    setContentAudience(
+      CONTENT_AUDIENCES.some(({ value }) => value === item?.target_audience)
+        ? item.target_audience
+        : "both",
+    );
+    setNoticeYears(targetYears);
     setNoticeDepartments(item?.target_departments || []);
-    setNoticeBranches(item?.target_branches || []);
+    setAllNoticeYears(!targetYears.length);
+    setAllNoticeDepartments(!(item?.target_departments || []).length);
     setFormOpen(true);
     setError("");
   }
 
+  function toggleNoticeYear(year, checked) {
+    const selectedYears = allNoticeYears ? [] : noticeYears;
+    setNoticeYears(
+      checked
+        ? [...new Set([...selectedYears, year])]
+        : selectedYears.filter((selectedYear) => selectedYear !== year),
+    );
+    setAllNoticeYears(false);
+  }
+
+  function toggleNoticeDepartment(departmentCode, checked) {
+    const selectedDepartments = allNoticeDepartments ? [] : noticeDepartments;
+    const nextDepartments = checked
+      ? [...new Set([...selectedDepartments, departmentCode])]
+      : selectedDepartments.filter((value) => value !== departmentCode);
+    setNoticeDepartments(nextDepartments);
+    setAllNoticeDepartments(false);
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
+    if (isNoticeBoard && !allDepartmentsSelected && !noticeDepartments.length) {
+      setError("Select at least one department or choose All Departments.");
+      return;
+    }
+    if (isNoticeBoard && !allYearsSelected && !noticeYears.length) {
+      setError("Select at least one year or choose All Years.");
+      return;
+    }
     setSaving(true);
     setError("");
     const form = new FormData(event.currentTarget);
@@ -459,13 +576,16 @@ function PortalPlaceholderPage({ page, canEditContent, userId }) {
         id: editingItem?.id,
         userId,
         title: form.get("title"),
+        referenceNumber: form.get("reference_number"),
+        category: form.get("category"),
         content: form.get("content"),
+        audience: contentAudience,
         isActive: form.get("is_active") === "on",
         expiresAt: form.get("expires_at"),
         file: file?.size ? file : null,
-        targetYears: noticeYears,
-        targetDepartments: noticeDepartments,
-        targetBranches: noticeBranches,
+        targetYears: allYearsSelected ? [] : noticeYears,
+        targetDepartments: allDepartmentsSelected ? [] : noticeDepartments,
+        targetBranches: [],
       });
       setFormOpen(false);
       setEditingItem(null);
@@ -534,6 +654,51 @@ function PortalPlaceholderPage({ page, canEditContent, userId }) {
             {editingItem ? "Edit" : "Add"}{" "}
             {isGuidelines ? "guideline" : "notice"}
           </h4>
+          {isNoticeBoard && (
+            <>
+              <label>
+                Notice Reference Number
+                <input
+                  name="reference_number"
+                  type="text"
+                  maxLength="100"
+                  defaultValue={editingItem?.reference_number || ""}
+                />
+              </label>
+              <label>
+                Category
+                <select
+                  name="category"
+                  required
+                  defaultValue={editingItem?.category || ""}
+                >
+                  <option value="">Select category</option>
+                  {NOTICE_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+          {isGuidelines && (
+            <label>
+              Category
+              <select
+                name="category"
+                required
+                defaultValue={editingItem?.category || ""}
+              >
+                <option value="">Select category</option>
+                {GUIDELINE_CATEGORIES.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             Title
             <input
@@ -572,59 +737,81 @@ function PortalPlaceholderPage({ page, canEditContent, userId }) {
               <p className="portal-content-audience-heading" id="notice-audience-heading">
                 Audience
               </p>
-              <label>
-                Year
-                <select
-                  name="target_year"
-                  value={noticeYears.length > 1 ? "__multiple__" : String(noticeYears[0] || "")}
-                  onChange={(event) => {
-                    const value = event.currentTarget.value;
-                    setNoticeYears(value && value !== "__multiple__" ? [Number(value)] : []);
-                  }}
-                >
-                  <option value="">All years</option>
-                  {noticeYears.length > 1 && (
-                    <option value="__multiple__" disabled>
-                      Existing selection ({noticeYears.length} years)
-                    </option>
-                  )}
-                  {[1, 2, 3, 4].map((year) => (
-                    <option key={year} value={year}>
-                      {year}{year === 1 ? "st" : year === 2 ? "nd" : year === 3 ? "rd" : "th"} year
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Department
-                <select
-                  name="target_department"
-                  value={noticeDepartments.length > 1
-                    ? "__multiple__"
-                    : noticeDepartments[0] || ""}
-                  onChange={(event) => {
-                    const value = event.currentTarget.value;
-                    setNoticeDepartments(value && value !== "__multiple__" ? [value] : []);
-                    setNoticeBranches([]);
-                  }}
-                >
-                  <option value="">All departments</option>
-                  {noticeDepartments.length > 1 && (
-                    <option value="__multiple__" disabled>
-                      Existing selection ({noticeDepartments.length} departments)
-                    </option>
-                  )}
-                  {getDepartmentBranchOptions().map(({ department, departmentCode }) => (
-                    <option key={departmentCode} value={departmentCode}>
+              <div className="portal-content-audience-group">
+                <p>Departments</p>
+                <div className="portal-content-audience-options">
+                  <label className="portal-content-audience-option">
+                    <input
+                      type="checkbox"
+                      checked={allDepartmentsSelected}
+                      name="all_departments"
+                      onChange={(event) => {
+                        const checked = event.currentTarget.checked;
+                        setAllNoticeDepartments(checked);
+                        setNoticeDepartments([]);
+                      }}
+                    />
+                    All Departments
+                  </label>
+                  {departmentOptions.map(({ department, departmentCode }) => (
+                    <label
+                      className="portal-content-audience-option"
+                      key={departmentCode}
+                    >
+                      <input
+                        type="checkbox"
+                        name="target_departments"
+                        checked={noticeDepartments.includes(departmentCode)}
+                        onChange={(event) =>
+                          toggleNoticeDepartment(
+                            departmentCode,
+                            event.currentTarget.checked,
+                          )
+                        }
+                      />
                       {department}
-                    </option>
+                    </label>
                   ))}
-                </select>
-              </label>
+                </div>
+              </div>
+              <div className="portal-content-audience-group">
+                <p>Years</p>
+                <div className="portal-content-audience-options">
+                  <label className="portal-content-audience-option">
+                    <input
+                      type="checkbox"
+                      checked={allYearsSelected}
+                      name="all_years"
+                      onChange={(event) => {
+                        const checked = event.currentTarget.checked;
+                        setAllNoticeYears(checked);
+                        setNoticeYears([]);
+                      }}
+                    />
+                    All Years
+                  </label>
+                  {STUDY_YEARS.map((year) => (
+                    <label
+                      className="portal-content-audience-option"
+                      key={year}
+                    >
+                      <input
+                        type="checkbox"
+                        name="target_years"
+                        checked={noticeYears.includes(year)}
+                        onChange={(event) =>
+                          toggleNoticeYear(year, event.currentTarget.checked)
+                        }
+                      />
+                      {year}{year === 1 ? "st" : year === 2 ? "nd" : year === 3 ? "rd" : "th"} year
+                    </label>
+                  ))}
+                </div>
+              </div>
               <p className="portal-content-audience-preview">
-                Visible to: {noticeYears.length
+                Visible to: {!allYearsSelected && noticeYears.length
                   ? noticeYears.map((year) => `${year}${year === 1 ? "st" : year === 2 ? "nd" : year === 3 ? "rd" : "th"} year`).join(" & ")
-                  : "All years"} · {noticeDepartments.length
+                  : "All years"} · {!allDepartmentsSelected && noticeDepartments.length
                   ? noticeDepartments.map(getDepartmentLabel).join(", ")
                   : "All departments"}
               </p>
@@ -647,13 +834,46 @@ function PortalPlaceholderPage({ page, canEditContent, userId }) {
               </a>
             )}
           </label>
+          <div
+            className="portal-content-audience portal-content-visibility"
+            role="group"
+            aria-labelledby="portal-content-visibility-heading"
+          >
+            <p
+              className="portal-content-audience-heading"
+              id="portal-content-visibility-heading"
+            >
+              Visible to
+            </p>
+            <div className="portal-content-audience-options portal-content-visibility-options">
+              {CONTENT_AUDIENCES.map(({ value, label }) => (
+                <label
+                  className="portal-content-audience-option"
+                  key={value}
+                >
+                  <input
+                    type="checkbox"
+                    name="target_audience"
+                    value={value}
+                    checked={contentAudience === value}
+                    onChange={(event) => {
+                      if (event.currentTarget.checked) {
+                        setContentAudience(value);
+                      }
+                    }}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </div>
           <label className="portal-content-active-toggle">
             <input
               name="is_active"
               type="checkbox"
               defaultChecked={editingItem?.is_active ?? true}
             />
-            Visible to students and faculty
+            Active on portal
           </label>
           <div className="profile-actions">
             <button
@@ -674,18 +894,122 @@ function PortalPlaceholderPage({ page, canEditContent, userId }) {
           </div>
         </form>
       )}
+      {!loading && isGuidelines && showGuidelineFilters && (
+        <div className="portal-content-guidelines-filter-bar" role="search">
+          <label className="portal-content-guidelines-filter-field">
+            <span>Filter by category</span>
+            <select
+              value={guidelineFilters.category}
+              onChange={(event) => {
+                const category = event.currentTarget.value;
+                setGuidelineFilters((current) => ({
+                  ...current,
+                  category,
+                }));
+              }}
+            >
+              <option value="">All Categories</option>
+              {GUIDELINE_CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="portal-content-guidelines-filter-field">
+            <span>Filter by month</span>
+            <input
+              type="month"
+              value={guidelineFilters.month}
+              onChange={(event) => {
+                const month = event.currentTarget.value;
+                setGuidelineFilters((current) => ({
+                  ...current,
+                  month,
+                }));
+              }}
+            />
+          </label>
+        </div>
+      )}
       {loading ? (
         <p className="portal-placeholder-message" role="status">
           Loading {kind}…
         </p>
       ) : items.length ? (
         <div className="portal-content-items">
-          {items.map((item) => (
+          {isNoticeBoard && canEditContent && (
+            <div className="admin-toolbar portal-notice-filter-bar" role="search">
+              <label className="admin-filter-field">
+                <span className="visually-hidden">Filter notices by category</span>
+                <select
+                  value={noticeFilters.category}
+                  onChange={(event) => {
+                    const category = event.currentTarget.value;
+                    setNoticeFilters((current) => ({
+                      ...current,
+                      category,
+                    }));
+                  }}
+                >
+                  <option value="">All categories</option>
+                  {NOTICE_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="admin-filter-field">
+                <span className="visually-hidden">Filter notices by month</span>
+                <input
+                  type="month"
+                  value={noticeFilters.month}
+                  onChange={(event) => {
+                    const month = event.currentTarget.value;
+                    setNoticeFilters((current) => ({
+                      ...current,
+                      month,
+                    }));
+                  }}
+                />
+              </label>
+              <label className="admin-search-field">
+                <span className="visually-hidden">Search by reference number</span>
+                <input
+                  type="search"
+                  placeholder="Search by Reference Number"
+                  value={noticeFilters.referenceNumber}
+                  onChange={(event) => {
+                    const referenceNumber = event.currentTarget.value;
+                    setNoticeFilters((current) => ({
+                      ...current,
+                      referenceNumber,
+                    }));
+                  }}
+                />
+              </label>
+            </div>
+          )}
+          {isNoticeBoard && canEditContent && (
+            <p className="admin-filter-result-count">
+              {visibleItems.length} matching notices
+            </p>
+          )}
+          {visibleItems.length ? visibleItems.map((item) => (
             <article className="portal-info-card" key={item.id}>
               <div className="portal-content-item-heading">
                 <div>
                   <h4>{item.title}</h4>
-                  <small>{new Date(item.created_at).toLocaleString()}</small>
+                  <small>
+                    {isNoticeBoard && item.reference_number
+                      ? `Reference: ${item.reference_number} · `
+                      : ""}
+                    {isNoticeBoard && item.category
+                      ? `${item.category} · `
+                      : ""}
+                    {new Date(item.created_at).toLocaleString()}
+                  </small>
                 </div>
                 {!item.is_active && (
                   <span className="portal-content-hidden">Hidden</span>
@@ -727,7 +1051,13 @@ function PortalPlaceholderPage({ page, canEditContent, userId }) {
                 </div>
               )}
             </article>
-          ))}
+          )) : (
+            <p className="portal-placeholder-message">
+              {isNoticeBoard
+                ? "No notices match these filters."
+                : "No guidelines match these filters."}
+            </p>
+          )}
         </div>
       ) : !error ? (
         <div className="portal-info-card">

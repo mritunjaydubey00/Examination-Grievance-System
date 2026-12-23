@@ -665,6 +665,7 @@ function ExaminationCell({
               page={activePage}
               canEditContent
               userId={session.userId}
+              showGuidelineFilters={activePage === "Guidelines"}
             />
           )}
         </div>

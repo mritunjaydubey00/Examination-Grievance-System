@@ -243,6 +243,8 @@ function StudentPage({
               page={activePage}
               canEditContent={false}
               userId={session.userId}
+              audience="students"
+              showGuidelineFilters={activePage === "Guidelines"}
             />
           )}
         </div>

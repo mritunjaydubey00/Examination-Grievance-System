@@ -5,6 +5,7 @@ const CONTENT_CONFIG = {
   guidelines: { bucket: "guidelines", table: "guidelines" },
 };
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const CONTENT_AUDIENCES = new Set(["students", "faculty", "both"]);
 const ALLOWED_TYPES = new Set(["application/pdf", "image/png", "image/jpeg"]);
 const TYPE_BY_EXTENSION = {
   pdf: "application/pdf",
@@ -25,7 +26,7 @@ function safeFileName(name) {
 
 export async function listPortalContent(
   kind,
-  { includeInactive = false, limit = 20 } = {},
+  { includeInactive = false, limit = 20, audience } = {},
 ) {
   const { bucket, table } = getConfig(kind);
   let query = supabase
@@ -38,6 +39,12 @@ export async function listPortalContent(
     if (kind === "notices") {
       query = query.or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
     }
+  }
+  if (audience) {
+    if (!CONTENT_AUDIENCES.has(audience) || audience === "both") {
+      throw new Error("Choose a valid portal audience.");
+    }
+    query = query.in("target_audience", [audience, "both"]);
   }
 
   const { data, error } = await query;
@@ -65,6 +72,9 @@ export async function savePortalContent({
   id,
   userId,
   title,
+  referenceNumber = "",
+  category = "",
+  audience = "both",
   content,
   isActive = true,
   expiresAt = "",
@@ -83,6 +93,9 @@ export async function savePortalContent({
     throw new Error("Enter a title of no more than 200 characters.");
   }
   if (!cleanContent) throw new Error("Content is required.");
+  if (!CONTENT_AUDIENCES.has(audience)) {
+    throw new Error("Choose a valid portal audience.");
+  }
   if (file && !ALLOWED_TYPES.has(fileType)) {
     throw new Error("Attachments must be PDF, PNG, or JPG files.");
   }
@@ -116,20 +129,26 @@ export async function savePortalContent({
       title: cleanTitle,
       content: cleanContent,
       is_active: isActive,
+      target_audience: audience,
       ...(file ? {
         attachment_url: uploadedPath,
         attachment_name: file.name,
       } : {}),
       ...(kind === "notices"
         ? {
+          reference_number: String(referenceNumber || "").trim(),
+          category: String(category || "").trim(),
           expires_at: expiresAt ? new Date(expiresAt).toISOString() : null,
           target_years: targetYears.length ? targetYears : [],
           target_departments: targetDepartments.length ? targetDepartments : [],
           target_branches: targetBranches.length ? targetBranches : [],
         }
         : {}),
-      ...(kind === "guidelines" && id
-        ? { updated_at: new Date().toISOString() }
+      ...(kind === "guidelines"
+        ? {
+          category: String(category || "").trim(),
+          ...(id ? { updated_at: new Date().toISOString() } : {}),
+        }
         : {}),
     };
 

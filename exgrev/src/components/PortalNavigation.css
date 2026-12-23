@@ -248,6 +248,46 @@
   gap: 14px;
 }
 
+.portal-content-guidelines-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 15px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-surface);
+}
+
+.portal-content-guidelines-filter-field {
+  display: grid;
+  flex: 0 1 190px;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.portal-content-guidelines-filter-field select,
+.portal-content-guidelines-filter-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  background: var(--bg-primary);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.portal-content-guidelines-filter-field select:focus,
+.portal-content-guidelines-filter-field input:focus {
+  border-color: var(--accent-teal-hover);
+  outline: 3px solid rgb(var(--accent-rgb) / 13%);
+}
+
 .portal-content-form {
   margin-top: 18px;
   padding: 24px;
@@ -346,6 +386,10 @@
   row-gap: 12px;
 }
 
+.portal-content-visibility {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .portal-content-audience > label {
   display: grid;
   min-width: 0;
@@ -353,6 +397,52 @@
   color: var(--text-secondary);
   font-size: 0.82rem;
   font-weight: 650;
+}
+
+.portal-content-audience-group {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 8px;
+}
+
+.portal-content-audience-group > p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.portal-content-audience-options {
+  display: grid;
+  gap: 7px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.portal-content-visibility-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-height: none;
+  overflow: visible;
+  gap: 12px;
+}
+
+.portal-content-audience-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 550;
+  line-height: 1.4;
+}
+
+.portal-content-audience-option input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  min-height: 16px;
+  margin: 1px 0 0;
+  accent-color: var(--accent-action);
 }
 
 .portal-content-audience-preview {
