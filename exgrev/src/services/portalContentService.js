@@ -24,6 +24,22 @@ function safeFileName(name) {
   return name.replace(/[^\w.-]/g, "_");
 }
 
+function getPortalContentError(error, kind) {
+  const message = String(error?.message || "");
+  const missingAudienceColumn =
+    message.includes("target_audience") &&
+    (
+      ["42703", "PGRST204"].includes(error?.code) ||
+      /schema cache|could not find|does not exist/i.test(message)
+    );
+  if (missingAudienceColumn) {
+    return new Error(
+      `The ${kind} audience column is missing in Supabase. Apply the 202612190003_content_audience.sql migration and reload the schema.`,
+    );
+  }
+  return error;
+}
+
 export async function listPortalContent(
   kind,
   { includeInactive = false, limit = 20, audience } = {},
@@ -48,7 +64,7 @@ export async function listPortalContent(
   }
 
   const { data, error } = await query;
-  if (error) throw error;
+  if (error) throw getPortalContentError(error, kind);
 
   return Promise.all(
     (data || []).map(async (item) => {
@@ -183,7 +199,7 @@ export async function savePortalContent({
         );
       }
     }
-    throw error;
+    throw getPortalContentError(error, kind);
   }
 }
 
