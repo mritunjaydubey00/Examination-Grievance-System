@@ -29,7 +29,6 @@ import {
 } from "../services/grievanceService.js";
 import { supabase } from "../lib/supabase.js";
 import PortalLoading from "../components/PortalLoading.jsx";
-import AnswerKeyManager from "../components/AnswerKeys/AnswerKeyManager.jsx";
 import "./ExaminationCell.css";
 
 const GRIEVANCE_PAGE_SIZE = 25;
@@ -62,7 +61,6 @@ function readUrlPage() {
 function readUrlView() {
   const view = new URLSearchParams(window.location.search).get("view");
   return [
-    "Answer Keys",
     "Profile",
     "Guidelines",
     "Notice Board",
@@ -652,16 +650,11 @@ function ExaminationCell({
               onResumeGroup={openGroupForward}
             />
           )}
-          {/* Answer Keys removed */}
-
           {activePage === "Profile" && (
             <UserProfileSection
               session={session}
               onChangePassword={onChangePassword}
             />
-          )}
-          {activePage === "Answer Keys" && (
-            <AnswerKeyManager session={session} />
           )}
           {["Guidelines", "Notice Board"].includes(activePage) && (
             <PortalPlaceholderPage
