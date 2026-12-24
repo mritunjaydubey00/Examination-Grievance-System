@@ -3,7 +3,6 @@ import TeachingStaffHeader from "../components/teachingStaff/TeachingStaffHeader
 import UserProfileSection from "../components/UserProfileSection.jsx";
 import TeachingStaffWorkspace from "../components/teachingStaff/TeachingStaffWorkspace.jsx";
 import TeachingStaffCaseDialog from "../components/teachingStaff/TeachingStaffCaseDialog.jsx";
-import AnswerKeyManager from "../components/AnswerKeys/AnswerKeyManager.jsx";
 import ToastNotice from "../components/ToastNotice.jsx";
 import {
   PortalDashboard,
@@ -251,8 +250,7 @@ function TeachingStaffPage({
               onOpenThread={(grievance) => setThreadGrievanceId(grievance.id)}
             />
           )}
-          {activePage === "Answer Keys" && <AnswerKeyManager session={session} />}
-          {activePage === "Profile" && (
+                    {activePage === "Profile" && (
             <UserProfileSection
               session={session}
               onChangePassword={onChangePassword}

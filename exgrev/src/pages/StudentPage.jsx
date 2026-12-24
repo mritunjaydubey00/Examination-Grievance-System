@@ -8,7 +8,6 @@ import StudentHeader from "../components/StudentPage/StudentHeader.jsx";
 import UserProfileSection from "../components/UserProfileSection.jsx";
 import GrievanceForm from "../components/StudentPage/GrievanceForm.jsx";
 import GrievanceHistory from "../components/StudentPage/GrievanceHistory.jsx";
-import StudentAnswerKeys from "../components/AnswerKeys/StudentAnswerKeys.jsx";
 import {
   PortalDashboard,
   PortalPlaceholderPage,
@@ -229,8 +228,7 @@ function StudentPage({
               onOpenThread={(grievance) => setThreadGrievanceId(grievance.id)}
             />
           )}
-          {activePage === "Answer Keys" && <StudentAnswerKeys session={session} />}
-          {activePage === "Profile" && (
+                    {activePage === "Profile" && (
             <UserProfileSection
               session={session}
               onChangePassword={onChangePassword}

@@ -167,11 +167,9 @@ where table_schema = 'public'
 
 If the columns are missing, apply the migration; a schema-cache reload alone does not create them. If all columns exist but the API still reports them missing, run `notify pgrst, 'reload schema';` in the SQL Editor and retry after the API refreshes.
 
-## Answer-key management
+{/* Answer key management documentation removed */}
 
-Apply [supabase/migrations/202612150001_answer_key_management.sql](supabase/migrations/202612150001_answer_key_management.sql) after the earlier user, identity, and department migrations. It creates `public.answer_keys`, enables RLS, restricts student reads to published keys matching the authenticated student's role number and admission year, and limits teaching staff to their department and their own uploads. Examination Cell staff can manage keys across departments. The application uses the `publish_answer_key`, `update_answer_key`, and `set_answer_key_published` RPCs; they run as the caller and remain subject to RLS. It does not expose a delete action, and the migration revokes API execution on any existing `publish_answer_key` overloads and `delete_answer_key` functions before granting only the new publish RPC.
-
-Apply [supabase/migrations/202612170001_normalize_exgrev_role_claims.sql](supabase/migrations/202612170001_normalize_exgrev_role_claims.sql) after the answer-key migration. It normalizes role claims in the database the same way as the login flow, so accepted labels such as `Examination_Cell` and `Exam-Cell` are recognized by role checks and the account-ID fallback. Sign out and back in after applying it to refresh the JWT.
+Apply [supabase/migrations/202612170001_normalize_exgrev_role_claims.sql](supabase/migrations/202612170001_normalize_exgrev_role_claims.sql). It normalizes role claims in the database the same way as the login flow, so accepted labels such as `Examination_Cell` and `Exam-Cell` are recognized by role checks and the account-ID fallback. Sign out and back in after applying it to refresh the JWT.
 
 Apply [supabase/migrations/202612170002_resolve_staff_identity_from_users.sql](supabase/migrations/202612170002_resolve_staff_identity_from_users.sql) after the role-claim migration. It resolves staff role and account identity directly from the approved `public.users` row matching the authenticated email, avoiding stale or missing JWT metadata. Verify the signed-in email exactly matches the staff account's email in `public.users`.
 
