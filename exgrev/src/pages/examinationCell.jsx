@@ -62,6 +62,7 @@ function readUrlPage() {
 function readUrlView() {
   const view = new URLSearchParams(window.location.search).get("view");
   return [
+    "Answer Keys",
     "Profile",
     "Guidelines",
     "Notice Board",
@@ -651,6 +652,8 @@ function ExaminationCell({
               onResumeGroup={openGroupForward}
             />
           )}
+          {/* Answer Keys removed */}
+
           {activePage === "Profile" && (
             <UserProfileSection
               session={session}

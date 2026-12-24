@@ -167,4 +167,12 @@ where table_schema = 'public'
 
 If the columns are missing, apply the migration; a schema-cache reload alone does not create them. If all columns exist but the API still reports them missing, run `notify pgrst, 'reload schema';` in the SQL Editor and retry after the API refreshes.
 
+{/* Answer key management documentation removed */}
+
+Apply [supabase/migrations/202612170001_normalize_exgrev_role_claims.sql](supabase/migrations/202612170001_normalize_exgrev_role_claims.sql). It normalizes role claims in the database the same way as the login flow, so accepted labels such as `Examination_Cell` and `Exam-Cell` are recognized by role checks and the account-ID fallback. Sign out and back in after applying it to refresh the JWT.
+
+Apply [supabase/migrations/202612170002_resolve_staff_identity_from_users.sql](supabase/migrations/202612170002_resolve_staff_identity_from_users.sql) after the role-claim migration. It resolves staff role and account identity directly from the approved `public.users` row matching the authenticated email, avoiding stale or missing JWT metadata. Verify the signed-in email exactly matches the staff account's email in `public.users`.
+
+The branch and department catalog follows `Dev/departments.js` and the application's enrollment mapping: roll-number code `CB` is Computer Science & Engineering in the Department of Computer Science & Engineering. The migration checks this mapping and Google Drive URL hosts. If a prior answer-key table has records with a missing department, an inconsistent branch/department pair, or an invalid link, the migration stops and asks for those records to be reviewed before it changes the policies. Export the existing table and policies first, run the migration on staging, then test student reads, teaching-staff department/ownership limits, and Examination Cell management before production.
+
 First login: use the User ID for Students or email for other roles, and the exact phone number stored in the row as the password. Later logins use the new password. If login reports that the function is not deployed, complete step 3; if it reports that Email Auth is disabled, enable Email in step 1.

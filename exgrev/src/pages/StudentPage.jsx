@@ -229,7 +229,7 @@ function StudentPage({
               onOpenThread={(grievance) => setThreadGrievanceId(grievance.id)}
             />
           )}
-          {activePage === "Profile" && (
+                    {activePage === "Profile" && (
             <UserProfileSection
               session={session}
               onChangePassword={onChangePassword}

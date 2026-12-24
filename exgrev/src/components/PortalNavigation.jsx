@@ -126,13 +126,7 @@ function PortalSidePanel({
             ))}
           </div>
         )}
-        <button
-          type="button"
-          className={`portal-nav-link${activePage === "Answer Keys" ? " is-active" : ""}`}
-          onClick={() => navigateTo("Answer Keys")}
-        >
-          Answer Keys
-        </button>
+        {/* Answer Key navigation removed */}
         {["Guidelines", "Profile", "Notice Board"].map((item) => (
           <button
             type="button"
